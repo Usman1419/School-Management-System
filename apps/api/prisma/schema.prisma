@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum InstitutionType {
+  SCHOOL
+  COLLEGE
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIAL
+  EXPIRING_SOON
+  EXPIRED
+}
+
+enum UserStatus {
+  ACTIVE
+  INVITATION_PENDING
+  DISABLED
+}
+
+enum RoleCode {
+  OWNER
+  PRINCIPAL
+  TEACHER
+  PARENT
+  STAFF
+}
+
+enum StaffType {
+  OFFICE
+  GUARD
+}
+
+model Tenant {
+  id                 String             @id @default(cuid())
+  name               String
+  slug               String             @unique
+  code               String             @unique
+  type               InstitutionType    @default(SCHOOL)
+  status             TenantStatus       @default(ACTIVE)
+  subscriptionStatus SubscriptionStatus @default(TRIAL)
+  isDemo             Boolean            @default(false)
+  email              String?
+  phone              String?
+  website            String?
+  address            String?
+  city               String?
+  country            String?
+  suspensionReason   String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  deletedAt          DateTime?
+
+  settings      TenantSettings?
+  userRoles     UserRole[]
+  refreshTokens RefreshToken[]
+  auditLogs     AuditLog[]
+
+  @@index([status, deletedAt])
+  @@index([subscriptionStatus])
+}
+
+model TenantSettings {
+  id                   String   @id @default(cuid())
+  tenantId             String   @unique
+  academicYear         String   @default("2026-2027")
+  workingDays          String   @default("Monday - Saturday")
+  schoolStartTime      String   @default("08:00")
+  schoolEndTime        String   @default("13:30")
+  attendanceCutoffTime String   @default("08:30")
+  timezone             String   @default("UTC")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id           String     @id @default(cuid())
+  /// Uniqueness for active users enforced via PostgreSQL partial unique index (deletedAt IS NULL).
+  email        String?
+  /// Uniqueness for active users enforced via PostgreSQL partial unique index (deletedAt IS NULL).
+  mobile       String?
+  passwordHash String
+  fullName     String
+  phone        String?
+  status       UserStatus @default(ACTIVE)
+  appJoined    Boolean    @default(false)
+  lastOpenedAt DateTime?
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deletedAt    DateTime?
+
+  userRoles     UserRole[]
+  refreshTokens RefreshToken[]
+  auditLogs     AuditLog[]
+
+  @@index([email])
+  @@index([mobile])
+  @@index([status, deletedAt])
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  code        RoleCode @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userRoles UserRole[]
+}
+
+model UserRole {
+  id        String     @id @default(cuid())
+  userId    String
+  roleId    String
+  /// Null ONLY for platform-level OWNER role; non-null required for all school roles.
+  tenantId  String?
+  /// Required when role is STAFF (OFFICE or GUARD); null for all other roles.
+  staffType StaffType?
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId, tenantId])
+  @@index([tenantId, isActive])
+  @@index([userId, isActive])
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tenantId  String?
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime  @default(now())
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([tenantId])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  tenantId    String?
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  details     Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  actorUser User?   @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+}

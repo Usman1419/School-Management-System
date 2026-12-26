@@ -1,9 +1,12 @@
 import { Global, Module } from '@nestjs/common';
+import { PrismaService } from './prisma.service';
 
 /**
- * Database module boundary.
- * Prisma + PostgreSQL will be integrated here when database implementation is approved.
+ * Global database module providing managed PrismaClient lifecycle.
  */
 @Global()
-@Module({})
+@Module({
+  providers: [PrismaService],
+  exports: [PrismaService],
+})
 export class DatabaseModule {}

@@ -38,6 +38,10 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   MOCK_TENANT_SLUG = 'demo-academy';
+
+  @IsString()
+  @IsOptional()
+  DATABASE_URL?: string;
 }
 
 export function validateEnv(

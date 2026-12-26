@@ -29,20 +29,36 @@ describe('HealthController (e2e/integration)', () => {
     await app.close();
   });
 
-  it('GET /api/v1/health returns status ok and mock dev tenant metadata', async () => {
+  it('GET /api/v1/health returns liveness + database status without exposing secrets', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/v1/health')
       .expect(200);
 
     expect(res.body).toMatchObject({
-      status: 'ok',
+      status: expect.stringMatching(/^(ok|degraded)$/),
       environment: expect.any(String),
       tenant: {
         resolved: true,
         isMock: true,
       },
+      database: {
+        status: expect.stringMatching(/^(up|down)$/),
+        configured: expect.any(Boolean),
+      },
     });
     expect(Number.isNaN(Date.parse(res.body.timestamp as string))).toBe(false);
+    expect(JSON.stringify(res.body)).not.toContain('postgresql://');
+  });
+
+  it('GET /api/v1/health/ready returns 503 when database is not configured/up', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/health/ready')
+      .expect(503);
+
+    expect(res.body).toMatchObject({
+      statusCode: 503,
+      message: 'Database is not ready',
+    });
   });
 
   it('GET /api/v1/unknown-route returns structured 404 from AllExceptionsFilter', async () => {

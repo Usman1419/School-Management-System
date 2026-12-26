@@ -6,6 +6,7 @@ export interface AppConfig {
   corsOrigins: string[];
   mockTenantId: string;
   mockTenantSlug: string;
+  databaseUrl?: string;
 }
 
 export default registerAs('app', (): AppConfig => {
@@ -21,5 +22,6 @@ export default registerAs('app', (): AppConfig => {
     corsOrigins,
     mockTenantId: process.env.MOCK_TENANT_ID ?? 'tenant-dev-001',
     mockTenantSlug: process.env.MOCK_TENANT_SLUG ?? 'demo-academy',
+    databaseUrl: process.env.DATABASE_URL?.trim() || undefined,
   };
 });
