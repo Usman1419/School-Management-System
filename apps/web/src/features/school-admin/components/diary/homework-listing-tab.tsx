@@ -1,0 +1,302 @@
+'use client';
+
+import {
+  ClipboardList,
+  Eye,
+  Pencil,
+  RotateCcw,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { AdminBadge } from '@/components/admin/ui/badge';
+import { ModalDialog } from '@/components/admin/ui/modal-dialog';
+import { EmptyState } from '@/components/shared/empty-state';
+import { Button } from '@/components/ui/button';
+import { getHomeworkStatus } from '@/features/school-admin/components/diary/diary-dashboard-section';
+import { useSchoolAdminStore } from '@/features/school-admin/context/school-admin-store';
+import type { HomeworkItem } from '@/features/school-admin/data/school-admin-mock-data';
+import { getSchoolTodayDate } from '@/features/school-admin/utils/attendance-utils';
+
+interface HomeworkListingTabProps {
+  onEdit: (item: HomeworkItem) => void;
+}
+
+export function HomeworkListingTab({ onEdit }: HomeworkListingTabProps) {
+  const pathname = usePathname();
+  const baseHref = pathname.startsWith('/school-admin/diary-homework')
+    ? '/school-admin/diary-homework'
+    : pathname.startsWith('/school-admin/diary')
+      ? '/school-admin/diary'
+      : '/diary';
+
+  const { homework, classes, subjectItems, deleteHomework } =
+    useSchoolAdminStore();
+
+  const [search, setSearch] = useState('');
+  const [classFilter, setClassFilter] = useState('ALL');
+  const [subjectFilter, setSubjectFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState<
+    'ALL' | 'Active' | 'Overdue' | 'Completed'
+  >('ALL');
+  const [deletingTarget, setDeletingTarget] = useState<HomeworkItem | null>(
+    null,
+  );
+
+  const today = getSchoolTodayDate();
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return homework.filter((item) => {
+      if (
+        q &&
+        !item.title.toLowerCase().includes(q) &&
+        !item.subject.toLowerCase().includes(q) &&
+        !item.teacherName.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      if (classFilter !== 'ALL' && item.className !== classFilter) return false;
+      if (subjectFilter !== 'ALL' && item.subject !== subjectFilter)
+        return false;
+      const st = getHomeworkStatus(item, today);
+      if (statusFilter !== 'ALL' && st !== statusFilter) return false;
+      return true;
+    });
+  }, [homework, search, classFilter, subjectFilter, statusFilter, today]);
+
+  const clearFilters = () => {
+    setSearch('');
+    setClassFilter('ALL');
+    setSubjectFilter('ALL');
+    setStatusFilter('ALL');
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deletingTarget) return;
+    deleteHomework(deletingTarget.id);
+    toast.success(`Deleted homework "${deletingTarget.title}".`);
+    setDeletingTarget(null);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Search & Filters */}
+      <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-2xs">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="relative lg:col-span-2">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search homework by title, subject, or teacher..."
+              aria-label="Search homework"
+              className="h-9 w-full rounded-md border border-border bg-background pl-9 pr-3 text-xs outline-none focus:border-ring"
+            />
+          </div>
+
+          <select
+            value={classFilter}
+            onChange={(e) => setClassFilter(e.target.value)}
+            aria-label="Filter homework by class"
+            className="h-9 rounded-md border border-border bg-background px-3 text-xs outline-none focus:border-ring"
+          >
+            <option value="ALL">All Classes</option>
+            {classes.map((c) => (
+              <option key={c.id} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={subjectFilter}
+            onChange={(e) => setSubjectFilter(e.target.value)}
+            aria-label="Filter homework by subject"
+            className="h-9 rounded-md border border-border bg-background px-3 text-xs outline-none focus:border-ring"
+          >
+            <option value="ALL">All Subjects</option>
+            {subjectItems.map((s) => (
+              <option key={s.id} value={s.name}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(
+                e.target.value as 'ALL' | 'Active' | 'Overdue' | 'Completed',
+              )
+            }
+            aria-label="Filter homework by status"
+            className="h-9 rounded-md border border-border bg-background px-3 text-xs outline-none focus:border-ring"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="Overdue">Overdue</option>
+            <option value="Completed">Completed</option>
+          </select>
+        </div>
+
+        <div className="flex items-center justify-between pt-1">
+          <span className="text-xs text-muted-foreground">
+            Showing {filtered.length} assignment(s)
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={clearFilters}
+            className="h-8 gap-1 text-xs"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Clear Filters
+          </Button>
+        </div>
+      </div>
+
+      {/* Table */}
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={ClipboardList}
+          title="No homework assignments found"
+          description="Create a new homework assignment or clear your filters."
+        />
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/30 text-xs font-medium text-muted-foreground">
+                  <th className="px-4 py-3">Title</th>
+                  <th className="px-4 py-3">Class / Section</th>
+                  <th className="px-4 py-3">Subject</th>
+                  <th className="px-4 py-3">Teacher</th>
+                  <th className="px-4 py-3">Assigned</th>
+                  <th className="px-4 py-3">Due Date</th>
+                  <th className="px-4 py-3">Progress</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filtered.map((item) => {
+                  const status = getHomeworkStatus(item, today);
+                  return (
+                    <tr key={item.id} className="hover:bg-muted/20">
+                      <td className="px-4 py-3 font-medium">
+                        <Link
+                          href={`${baseHref}/${item.id}`}
+                          className="text-foreground hover:underline"
+                        >
+                          {item.title}
+                        </Link>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                        {item.className} · {item.section}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-foreground">
+                        {item.subject}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                        {item.teacherName}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                        {item.assignedDate || '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-foreground">
+                        {item.dueDate}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs font-medium text-foreground">
+                        {item.submissionsCount} / {item.totalStudents}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <AdminBadge
+                          variant={
+                            status === 'Completed'
+                              ? 'success'
+                              : status === 'Overdue'
+                                ? 'danger'
+                                : 'neutral'
+                          }
+                        >
+                          {status}
+                        </AdminBadge>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <Link
+                            href={`${baseHref}/${item.id}`}
+                            aria-label={`View ${item.title}`}
+                            className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-foreground hover:bg-muted"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            View
+                          </Link>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Edit ${item.title}`}
+                            onClick={() => onEdit(item)}
+                            className="h-8 w-8"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Delete ${item.title}`}
+                            onClick={() => setDeletingTarget(item)}
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <ModalDialog
+        open={Boolean(deletingTarget)}
+        onClose={() => setDeletingTarget(null)}
+        title="Delete Homework Assignment"
+        description={
+          deletingTarget
+            ? `Are you sure you want to delete "${deletingTarget.title}" and its submission records?`
+            : ''
+        }
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setDeletingTarget(null)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={handleConfirmDelete}
+          >
+            Delete Homework
+          </Button>
+        </div>
+      </ModalDialog>
+    </div>
+  );
+}
