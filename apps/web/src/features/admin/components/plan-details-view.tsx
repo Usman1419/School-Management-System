@@ -18,6 +18,7 @@ import { AdminBadge, type BadgeVariant } from '@/components/admin/ui/badge';
 import { ModalDialog } from '@/components/admin/ui/modal-dialog';
 import { EmptyState } from '@/components/shared/empty-state';
 import { ErrorState } from '@/components/shared/error-state';
+import { LoadingState } from '@/components/shared/loading-state';
 import { Button } from '@/components/ui/button';
 import { useAdminStore } from '@/features/admin/context/admin-store-context';
 import {
@@ -46,6 +47,7 @@ export function PlanDetailsView({ id }: { id: string }) {
   const initialEdit = searchParams.get('edit') === '1';
 
   const {
+    hydrated,
     getPlanById,
     getAssignedInstitutionsForPlan,
     platformCurrency,
@@ -59,6 +61,10 @@ export function PlanDetailsView({ id }: { id: string }) {
   const [toggleOpen, setToggleOpen] = useState(false);
   const [duplicateOpen, setDuplicateOpen] = useState(false);
 
+  if (!hydrated && !plan) {
+    return <LoadingState message="Loading plan details..." />;
+  }
+
   if (!plan) {
     return (
       <div className="space-y-4">
@@ -70,7 +76,7 @@ export function PlanDetailsView({ id }: { id: string }) {
         </Link>
         <ErrorState
           title="Plan not found"
-          description="The requested subscription plan does not exist in the current session."
+          description={`No subscription plan exists with ID "${id}". Select an existing plan from the Plans list.`}
         />
       </div>
     );

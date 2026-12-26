@@ -7,11 +7,23 @@ import { AdminBadge, type BadgeVariant } from '@/components/admin/ui/badge';
 import { AdminPageHeader } from '@/components/admin/ui/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
 import { Button } from '@/components/ui/button';
-import {
-  INITIAL_SUBSCRIPTIONS,
-  type SubscriptionRecord,
-  type SubscriptionStatus,
+import { useAdminStore } from '@/features/admin/context/admin-store-context';
+import type {
+  BillingCycle,
+  InstitutionType,
+  SubscriptionStatus,
 } from '@/features/admin/data/admin-mock-data';
+
+interface DerivedSubscriptionRow {
+  institutionId: string;
+  institutionName: string;
+  institutionType: InstitutionType;
+  planName: string;
+  billingCycle: BillingCycle;
+  amount: number;
+  renewalDate: string;
+  status: SubscriptionStatus;
+}
 
 const SUB_STATUS_VARIANTS: Record<SubscriptionStatus, BadgeVariant> = {
   Active: 'success',
@@ -21,12 +33,25 @@ const SUB_STATUS_VARIANTS: Record<SubscriptionStatus, BadgeVariant> = {
 };
 
 export function SubscriptionsView() {
-  const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>(
-    INITIAL_SUBSCRIPTIONS,
-  );
+  const { institutions, extendSubscription } = useAdminStore();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | SubscriptionStatus>(
     'ALL',
+  );
+
+  const subscriptions = useMemo<DerivedSubscriptionRow[]>(
+    () =>
+      institutions.map((inst) => ({
+        institutionId: inst.id,
+        institutionName: inst.name,
+        institutionType: inst.type,
+        planName: inst.subscription.planName,
+        billingCycle: inst.subscription.billingCycle,
+        amount: inst.subscription.price,
+        renewalDate: inst.subscription.expiryDate,
+        status: inst.subscription.status,
+      })),
+    [institutions],
   );
 
   const filtered = useMemo(() => {
@@ -42,12 +67,9 @@ export function SubscriptionsView() {
     });
   }, [subscriptions, search, statusFilter]);
 
-  function handleRenew(sub: SubscriptionRecord) {
-    setSubscriptions((prev) =>
-      prev.map((item) =>
-        item.id === sub.id ? { ...item, status: 'Active' } : item,
-      ),
-    );
+  function handleRenew(sub: DerivedSubscriptionRow) {
+    const days = sub.billingCycle === 'Yearly' ? 365 : 30;
+    extendSubscription(sub.institutionId, days);
     toast.success(`Renewed ${sub.institutionName} (${sub.planName}).`);
   }
 
@@ -108,7 +130,7 @@ export function SubscriptionsView() {
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.map((sub) => (
-                  <tr key={sub.id} className="hover:bg-muted/20">
+                  <tr key={sub.institutionId} className="hover:bg-muted/20">
                     <td className="px-4 py-3.5">
                       <div className="font-medium text-foreground">
                         {sub.institutionName}

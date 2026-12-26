@@ -67,12 +67,13 @@ export function DuplicatePlanDialog({
   const { duplicatePlan, isPlanNameTaken } = useAdminStore();
   const [name, setName] = useState(plan ? `${plan.name} (Copy)` : '');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   if (!plan) return null;
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!plan) return;
+    if (!plan || submitting) return;
     const trimmed = name.trim();
     if (trimmed.length < 2) {
       setError('Plan name must be at least 2 characters.');
@@ -82,6 +83,7 @@ export function DuplicatePlanDialog({
       setError('A plan with this name already exists.');
       return;
     }
+    setSubmitting(true);
     const created = duplicatePlan(plan.id, trimmed);
     if (created) {
       toast.success(`Duplicated "${plan.name}" as "${created.name}" (Inactive).`);
@@ -119,10 +121,17 @@ export function DuplicatePlanDialog({
           ) : null}
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={submitting}
+            onClick={onClose}
+          >
             Cancel
           </Button>
-          <Button type="submit">Duplicate Plan</Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? 'Duplicating...' : 'Duplicate Plan'}
+          </Button>
         </div>
       </form>
     </ModalDialog>

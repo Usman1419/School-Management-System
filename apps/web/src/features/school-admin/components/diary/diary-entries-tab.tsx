@@ -42,10 +42,25 @@ export function DiaryEntriesTab() {
     [staff],
   );
 
+  const filterTeacherOptions = useMemo(() => {
+    const names = new Set<string>();
+    staff.forEach((s) => {
+      if (s.employmentCategory === 'Teaching') {
+        names.add(s.fullName);
+      }
+    });
+    diaryEntries.forEach((d) => {
+      if (d.teacherName.trim()) names.add(d.teacherName.trim());
+    });
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [staff, diaryEntries]);
+
   const [search, setSearch] = useState('');
   const [dateFilter, setDateFilter] = useState('');
   const [classFilter, setClassFilter] = useState('ALL');
   const [sectionFilter, setSectionFilter] = useState('ALL');
+  const [subjectFilter, setSubjectFilter] = useState('ALL');
+  const [teacherFilter, setTeacherFilter] = useState('ALL');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<DiaryEntryItem | null>(null);
@@ -123,16 +138,30 @@ export function DiaryEntriesTab() {
         if (classFilter !== 'ALL' && d.classId !== classFilter) return false;
         if (sectionFilter !== 'ALL' && d.sectionId !== sectionFilter)
           return false;
+        if (subjectFilter !== 'ALL' && d.subject !== subjectFilter)
+          return false;
+        if (teacherFilter !== 'ALL' && d.teacherName !== teacherFilter)
+          return false;
         return true;
       })
       .sort((a, b) => b.date.localeCompare(a.date));
-  }, [diaryEntries, search, dateFilter, classFilter, sectionFilter]);
+  }, [
+    diaryEntries,
+    search,
+    dateFilter,
+    classFilter,
+    sectionFilter,
+    subjectFilter,
+    teacherFilter,
+  ]);
 
   const clearFilters = () => {
     setSearch('');
     setDateFilter('');
     setClassFilter('ALL');
     setSectionFilter('ALL');
+    setSubjectFilter('ALL');
+    setTeacherFilter('ALL');
   };
 
   const handleSave = (e: FormEvent) => {
@@ -252,10 +281,40 @@ export function DiaryEntriesTab() {
           </Button>
         </div>
 
-        <div className="flex items-center justify-between pt-1">
-          <span className="text-xs text-muted-foreground">
-            Showing {filtered.length} diary entry(s)
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={subjectFilter}
+              onChange={(e) => setSubjectFilter(e.target.value)}
+              aria-label="Filter diary by subject"
+              className="h-8 rounded-md border border-border bg-background px-2.5 text-xs outline-none focus:border-ring"
+            >
+              <option value="ALL">All Subjects</option>
+              {subjectItems.map((s) => (
+                <option key={s.id} value={s.name}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={teacherFilter}
+              onChange={(e) => setTeacherFilter(e.target.value)}
+              aria-label="Filter diary by teacher"
+              className="h-8 rounded-md border border-border bg-background px-2.5 text-xs outline-none focus:border-ring"
+            >
+              <option value="ALL">All Teachers</option>
+              {filterTeacherOptions.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+
+            <span className="text-xs text-muted-foreground">
+              Showing {filtered.length} diary entry(s)
+            </span>
+          </div>
           <Button
             type="button"
             variant="ghost"

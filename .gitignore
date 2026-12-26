@@ -10,3 +10,6 @@ build/
 venv/
 .venv/
 __pycache__/
+test-results/
+playwright-report/
+coverage/

@@ -299,14 +299,16 @@ export function PlansView() {
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-xs font-medium text-muted-foreground">
-                  <th className="px-4 py-3">Plan</th>
-                  <th className="px-4 py-3">Eligibility</th>
-                  <th className="px-4 py-3">Pricing</th>
-                  <th className="px-4 py-3">Limits (Stu / Tch / Staff)</th>
-                  <th className="px-4 py-3">Features</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Created</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-3 py-3">Plan</th>
+                  <th className="px-3 py-3">Eligibility</th>
+                  <th className="px-3 py-3">Pricing</th>
+                  <th className="px-3 py-3">Limits (Stu / Tch / Staff)</th>
+                  <th className="px-3 py-3">Features</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3">Created</th>
+                  <th className="sticky right-0 bg-muted/95 px-3 py-3 text-right backdrop-blur-xs">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -321,14 +323,14 @@ export function PlansView() {
                       key={plan.id}
                       className="transition-colors hover:bg-muted/20"
                     >
-                      <td className="px-4 py-3.5">
+                      <td className="px-3 py-3">
                         <Link
                           href={`/admin/plans/${plan.id}`}
                           className="font-medium text-foreground hover:underline"
                         >
                           {plan.name}
                         </Link>
-                        <p className="mt-0.5 max-w-xs truncate text-xs text-muted-foreground">
+                        <p className="mt-0.5 max-w-[190px] truncate text-xs text-muted-foreground xl:max-w-[240px]">
                           {plan.description}
                         </p>
                         <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -336,10 +338,10 @@ export function PlansView() {
                           {assignedCount === 1 ? '' : 's'}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-foreground">
+                      <td className="whitespace-nowrap px-3 py-3 text-xs text-foreground">
                         {plan.eligibility}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-xs">
+                      <td className="whitespace-nowrap px-3 py-3 text-xs">
                         <div className="font-semibold tabular-nums text-foreground">
                           ${plan.pricing.monthlyPrice.toLocaleString()} / mo
                         </div>
@@ -347,24 +349,28 @@ export function PlansView() {
                           ${plan.pricing.yearlyPrice.toLocaleString()} / yr
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-xs tabular-nums text-foreground">
+                      <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums text-foreground">
                         {formatLimit(plan.limits.students)} /{' '}
                         {formatLimit(plan.limits.teachers)} /{' '}
                         {formatLimit(plan.limits.staff)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
+                      <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
                         {enabledFeatures} / {PLAN_FEATURE_CATALOG.length}{' '}
                         enabled
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">
+                      <td className="whitespace-nowrap px-3 py-3">
                         <AdminBadge variant={STATUS_VARIANTS[plan.status]}>
                           {plan.status}
                         </AdminBadge>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
+                      <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
                         {plan.createdAt}
                       </td>
-                      <td className="relative whitespace-nowrap px-4 py-3.5 text-right">
+                      <td
+                        className={`sticky right-0 whitespace-nowrap bg-card px-3 py-3 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] ${
+                          openMenuId === plan.id ? 'z-30' : 'z-10'
+                        }`}
+                      >
                         <Button
                           variant="ghost"
                           size="icon"

@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -83,6 +84,7 @@ export interface CreatePlanInput {
 export type UpdatePlanInput = CreatePlanInput;
 
 interface AdminStoreContextValue {
+  hydrated: boolean;
   institutions: Institution[];
   plans: Plan[];
   platformCurrency: string;
@@ -108,6 +110,61 @@ interface AdminStoreContextValue {
 }
 
 const AdminStoreContext = createContext<AdminStoreContextValue | null>(null);
+
+const STORAGE_KEY = 'lms_super_admin_store_v1';
+
+function isValidRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
+
+function sanitizeInstitutions(raw: unknown): Institution[] | null {
+  if (!Array.isArray(raw)) return null;
+  const seenIds = new Set<string>();
+  const valid: Institution[] = [];
+  for (const item of raw) {
+    if (!isValidRecord(item)) continue;
+    if (
+      typeof item.id !== 'string' ||
+      !item.id ||
+      typeof item.name !== 'string' ||
+      typeof item.code !== 'string' ||
+      typeof item.status !== 'string' ||
+      !isValidRecord(item.admin) ||
+      !isValidRecord(item.subscription) ||
+      !Array.isArray(item.activities)
+    ) {
+      continue;
+    }
+    if (seenIds.has(item.id)) continue;
+    seenIds.add(item.id);
+    valid.push(item as unknown as Institution);
+  }
+  return valid.length > 0 ? valid : null;
+}
+
+function sanitizePlans(raw: unknown): Plan[] | null {
+  if (!Array.isArray(raw)) return null;
+  const seenIds = new Set<string>();
+  const valid: Plan[] = [];
+  for (const item of raw) {
+    if (!isValidRecord(item)) continue;
+    if (
+      typeof item.id !== 'string' ||
+      !item.id ||
+      typeof item.name !== 'string' ||
+      typeof item.status !== 'string' ||
+      !isValidRecord(item.pricing) ||
+      !isValidRecord(item.limits) ||
+      !isValidRecord(item.features)
+    ) {
+      continue;
+    }
+    if (seenIds.has(item.id)) continue;
+    seenIds.add(item.id);
+    valid.push(item as unknown as Plan);
+  }
+  return valid.length > 0 ? valid : null;
+}
 
 function formatTimestamp(date: Date): string {
   return date.toISOString().slice(0, 16).replace('T', ' ');
@@ -157,9 +214,47 @@ function resolvePlanDefaults(
 }
 
 export function AdminStoreProvider({ children }: { children: ReactNode }) {
+  const [hydrated, setHydrated] = useState(false);
   const [institutions, setInstitutions] =
     useState<Institution[]>(INITIAL_INSTITUTIONS);
   const [plans, setPlans] = useState<Plan[]>(INITIAL_PLANS);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (isValidRecord(parsed)) {
+          const restoredInstitutions = sanitizeInstitutions(
+            parsed.institutions,
+          );
+          const restoredPlans = sanitizePlans(parsed.plans);
+          if (restoredInstitutions) setInstitutions(restoredInstitutions);
+          if (restoredPlans) setPlans(restoredPlans);
+        }
+      }
+    } catch {
+      // Ignore malformed or inaccessible localStorage and fall back to initial mock data.
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          version: 1,
+          institutions,
+          plans,
+        }),
+      );
+    } catch {
+      // Ignore storage quota or restricted-environment errors.
+    }
+  }, [hydrated, institutions, plans]);
 
   const getInstitutionById = useCallback(
     (id: string) => institutions.find((item) => item.id === id),
@@ -452,17 +547,19 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const suspendInstitution = useCallback((id: string, reason: string) => {
+    const trimmed = reason.trim();
+    if (!trimmed) return;
     setInstitutions((prev) =>
       prev.map((inst) => {
-        if (inst.id !== id) return inst;
+        if (inst.id !== id || inst.status === 'Suspended') return inst;
         return {
           ...inst,
           status: 'Suspended',
-          suspensionReason: reason.trim(),
+          suspensionReason: trimmed,
           activities: appendActivity(inst, {
             actor: 'Alex Morgan (Super Admin)',
             action: 'Suspended institution',
-            details: `Reason: ${reason.trim()}`,
+            details: `Reason: ${trimmed}`,
             category: 'Status',
           }),
         };
@@ -588,9 +685,10 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
       if (!source) return undefined;
       const today = new Date().toISOString().slice(0, 10);
       const copyName = (newName?.trim() || `${source.name} (Copy)`).trim();
+      const uniqueId = `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const duplicated: Plan = {
         ...source,
-        id: `plan-${Date.now()}`,
+        id: uniqueId,
         name: copyName,
         isPopular: false,
         status: 'Inactive',
@@ -612,6 +710,7 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AdminStoreContextValue>(
     () => ({
+      hydrated,
       institutions,
       plans,
       platformCurrency: MOCK_PLATFORM_CURRENCY,
@@ -636,6 +735,7 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
       duplicatePlan,
     }),
     [
+      hydrated,
       institutions,
       plans,
       getInstitutionById,

@@ -60,9 +60,24 @@ export function StudentsView() {
   const [idCardStudents, setIdCardStudents] = useState<SchoolStudent[]>([]);
   const [statusTarget, setStatusTarget] = useState<SchoolStudent | null>(null);
 
+  const classMap = useMemo(
+    () => new Map(classes.map((c) => [c.id, c.name])),
+    [classes],
+  );
+
   const sectionsForClass = useMemo(() => {
-    if (classFilter === 'ALL') return sections;
-    return sections.filter((s) => s.classId === classFilter);
+    const list =
+      classFilter === 'ALL'
+        ? sections
+        : sections.filter((s) => s.classId === classFilter);
+    const seen = new Set<string>();
+    return list.filter((s) => {
+      const key = `${s.classId}::${s.name.trim().toLowerCase()}`;
+      if (seen.has(s.id) || seen.has(key)) return false;
+      seen.add(s.id);
+      seen.add(key);
+      return true;
+    });
   }, [sections, classFilter]);
 
   const filtered = useMemo(() => {
@@ -261,11 +276,18 @@ export function StudentsView() {
               className="h-9 rounded-md border border-border bg-background px-2.5 text-xs outline-none focus:border-ring"
             >
               <option value="ALL">All Sections</option>
-              {sectionsForClass.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
+              {sectionsForClass.map((s) => {
+                const clsName = classMap.get(s.classId);
+                const label =
+                  classFilter === 'ALL' && clsName
+                    ? `${clsName} · ${s.name}`
+                    : s.name;
+                return (
+                  <option key={s.id} value={s.id}>
+                    {label}
+                  </option>
+                );
+              })}
             </select>
 
             <select
@@ -366,7 +388,7 @@ export function StudentsView() {
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-xs font-medium text-muted-foreground">
-                  <th className="w-10 px-4 py-3">
+                  <th className="w-10 px-3 py-3">
                     <input
                       type="checkbox"
                       aria-label="Select all students on page"
@@ -378,20 +400,22 @@ export function StudentsView() {
                       className="h-4 w-4 accent-zinc-900"
                     />
                   </th>
-                  <th className="px-4 py-3">Student</th>
-                  <th className="px-4 py-3">Father / Guardian</th>
-                  <th className="px-4 py-3">Class &amp; Section</th>
-                  <th className="px-4 py-3">Gender</th>
-                  <th className="px-4 py-3">Contact</th>
-                  <th className="px-4 py-3">Admission Date</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-3 py-3">Student</th>
+                  <th className="px-3 py-3">Father / Guardian</th>
+                  <th className="px-3 py-3">Class &amp; Section</th>
+                  <th className="px-3 py-3">Gender</th>
+                  <th className="px-3 py-3">Contact</th>
+                  <th className="px-3 py-3">Admission Date</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="sticky right-0 bg-muted/95 px-3 py-3 text-right backdrop-blur-xs">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {paginated.map((stu) => (
                   <tr key={stu.id} className="hover:bg-muted/20">
-                    <td className="px-4 py-3.5">
+                    <td className="px-3 py-3">
                       <input
                         type="checkbox"
                         aria-label={`Select ${stu.fullName}`}
@@ -400,25 +424,25 @@ export function StudentsView() {
                         className="h-4 w-4 accent-zinc-900"
                       />
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-3 py-3">
                       <Link
                         href={`${prefix}/students/${stu.id}`}
-                        className="flex items-center gap-3 group"
+                        className="flex items-center gap-2.5 group"
                       >
                         {stu.photoUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={stu.photoUrl}
                             alt={stu.fullName}
-                            className="h-9 w-9 shrink-0 rounded-full border border-border object-cover"
+                            className="h-8 w-8 shrink-0 rounded-full border border-border object-cover"
                           />
                         ) : (
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-xs font-semibold text-foreground">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-xs font-semibold text-foreground">
                             {getInitials(stu.fullName)}
                           </div>
                         )}
                         <div>
-                          <div className="font-medium text-foreground group-hover:underline">
+                          <div className="whitespace-nowrap font-medium text-foreground group-hover:underline">
                             {stu.fullName}
                           </div>
                           <div className="font-mono text-[11px] text-muted-foreground">
@@ -427,22 +451,22 @@ export function StudentsView() {
                         </div>
                       </Link>
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-foreground">
+                    <td className="whitespace-nowrap px-3 py-3 text-xs text-foreground">
                       {stu.guardianName}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-xs text-foreground">
+                    <td className="whitespace-nowrap px-3 py-3 text-xs text-foreground">
                       {stu.className} · {stu.section}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
+                    <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
                       {stu.gender}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
+                    <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
                       {stu.primaryPhone}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
+                    <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
                       {stu.admissionDate}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5">
+                    <td className="whitespace-nowrap px-3 py-3">
                       <AdminBadge
                         variant={
                           stu.status === 'Active' ? 'success' : 'neutral'
@@ -451,7 +475,7 @@ export function StudentsView() {
                         {stu.status}
                       </AdminBadge>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                    <td className="sticky right-0 whitespace-nowrap bg-card px-3 py-3 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)]">
                       <div className="inline-flex items-center gap-1">
                         <Link
                           href={`${prefix}/students/${stu.id}`}

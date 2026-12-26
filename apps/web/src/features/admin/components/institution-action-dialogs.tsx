@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { ModalDialog } from '@/components/admin/ui/modal-dialog';
 import { Button } from '@/components/ui/button';
 import { useAdminStore } from '@/features/admin/context/admin-store-context';
 import type { Institution } from '@/features/admin/data/admin-mock-data';
+import { cn } from '@/lib/utils';
 
 interface SuspendDialogProps {
   institution: Institution | null;
@@ -19,29 +20,43 @@ export function SuspendInstitutionDialog({
   const { suspendInstitution } = useAdminStore();
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  function handleClose() {
+    if (submitting) return;
+    setReason('');
+    setError('');
+    onClose();
+  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!institution) return;
-    if (reason.trim().length < 5) {
-      setError('Please enter a suspension reason (at least 5 characters).');
+    if (!institution || submitting) return;
+    const trimmed = reason.trim();
+    if (!trimmed) {
+      setError('Suspension reason is required.');
+      textareaRef.current?.focus();
       return;
     }
-    suspendInstitution(institution.id, reason);
+    if (trimmed.length < 5) {
+      setError('Please enter a suspension reason (at least 5 characters).');
+      textareaRef.current?.focus();
+      return;
+    }
+    setSubmitting(true);
+    suspendInstitution(institution.id, trimmed);
     toast.success(`${institution.name} has been suspended.`);
     setReason('');
     setError('');
+    setSubmitting(false);
     onClose();
   }
 
   return (
     <ModalDialog
       open={Boolean(institution)}
-      onClose={() => {
-        setReason('');
-        setError('');
-        onClose();
-      }}
+      onClose={handleClose}
       title="Suspend Institution"
       description={
         institution
@@ -58,27 +73,44 @@ export function SuspendInstitutionDialog({
             Reason for suspension *
           </label>
           <textarea
+            ref={textareaRef}
             id="suspend-reason"
             rows={3}
             value={reason}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? 'suspend-reason-error' : undefined}
             onChange={(e) => {
               setReason(e.target.value);
               if (error) setError('');
             }}
             placeholder="e.g. Overdue subscription invoice or policy review..."
-            className="mt-1.5 w-full rounded-md border border-border bg-background p-3 text-sm outline-none focus:border-ring"
+            className={cn(
+              'mt-1.5 w-full rounded-md border bg-background p-3 text-sm outline-none focus:border-ring',
+              error ? 'border-destructive' : 'border-border',
+            )}
           />
           {error ? (
-            <p className="mt-1 text-xs text-destructive">{error}</p>
+            <p
+              id="suspend-reason-error"
+              role="alert"
+              className="mt-1 text-xs text-destructive"
+            >
+              {error}
+            </p>
           ) : null}
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={submitting}
+            onClick={handleClose}
+          >
             Cancel
           </Button>
-          <Button type="submit" variant="destructive">
-            Confirm Suspension
+          <Button type="submit" variant="destructive" disabled={submitting}>
+            {submitting ? 'Suspending...' : 'Confirm Suspension'}
           </Button>
         </div>
       </form>

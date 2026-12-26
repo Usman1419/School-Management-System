@@ -234,7 +234,11 @@ export function HomeworkDetailsView({ id }: { id: string }) {
               </p>
             </div>
           </div>
-        ) : null}
+        ) : (
+          <div className="mt-4 rounded-lg border border-dashed border-border bg-muted/10 px-3 py-2.5 text-xs text-muted-foreground">
+            No attachment provided for this assignment.
+          </div>
+        )}
       </div>
 
       {/* Student Submission Simulation (Demo Only) */}
